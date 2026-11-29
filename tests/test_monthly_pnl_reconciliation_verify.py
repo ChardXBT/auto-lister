@@ -1,0 +1,219 @@
+import concurrent.futures
+import csv
+import importlib.util
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "tools" / "monthly_pnl_reconciliation_verify.py"
+FIXTURE_DIR = ROOT / "fixtures" / "monthly_pnl_reconcile"
+
+
+def run_verify(out_dir, *extra):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--out", str(out_dir), *extra],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+        timeout=20,
+    )
+
+
+def load_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def file_hashes(path):
+    return {
+        item.relative_to(path).as_posix(): hashlib.sha256(item.read_bytes()).hexdigest()
+        for item in sorted(path.rglob("*"))
+        if item.is_file()
+    }
+
+
+def copy_fixture(tmp_path):
+    target = tmp_path / "fixture"
+    if target.exists():
+        shutil.rmtree(target)
+    shutil.copytree(FIXTURE_DIR, target)
+    return target
+
+
+def run_with_fixture(tmp_path, out_name="package", mutator=None):
+    fixture = copy_fixture(tmp_path)
+    if mutator:
+        mutator(fixture)
+    return run_verify(tmp_path / out_name, "--fixture", str(fixture), "--json")
+
+
+class MonthlyPnlReconciliationVerifyTests(unittest.TestCase):
+    def test_normal_entry_point_writes_deterministic_signoff_package(self):
+        with tempfile.TemporaryDirectory() as one_tmp, tempfile.TemporaryDirectory() as two_tmp:
+            one = Path(one_tmp) / "package"
+            two = Path(two_tmp) / "package"
+            run_one = run_verify(one, "--json")
+            run_two = run_verify(two, "--json")
+            self.assertEqual(run_one.returncode, 0, run_one.stderr)
+            self.assertEqual(run_two.returncode, 0, run_two.stderr)
+            self.assertEqual(file_hashes(one), file_hashes(two))
+            data = load_json(one / "reconciliation.json")
+            self.assertEqual(data["network"], "none")
+            self.assertFalse(data["production_accounting_changed"])
+            self.assertTrue(data["verifier_acceptance"]["duplicates_detected"])
+            self.assertTrue(data["verifier_acceptance"]["missing_costs_detected"])
+            self.assertTrue(data["verifier_acceptance"]["late_reversals_detected"])
+            self.assertFalse(data["signoff"]["ready"])
+            self.assertEqual(data["queue_drain"]["pending_after_drain"], 0)
+            self.assertEqual(data["queue_drain"]["duplicate_jobs_suppressed"], 1)
+            self.assertEqual(data["queue_drain"]["timeout_retries"], 1)
+            self.assertIn("owner_signoff", load_json(one / "queue_drain.json")["schema"])
+            checksums = load_json(one / "checksums.json")["files"]
+            actual = {
+                key: value
+                for key, value in file_hashes(one).items()
+                if key != "checksums.json"
+            }
+            self.assertEqual(checksums, actual)
+
+    def test_cutoff_overlap_includes_both_accounts_exactly_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "package"
+            self.assertEqual(run_verify(out, "--json").returncode, 0)
+            data = load_json(out / "reconciliation.json")
+            cutoff = data["cutoff_overlap"]
+            self.assertEqual(cutoff["included_at_cutoff"], 2)
+            self.assertEqual(cutoff["excluded_after_cutoff"], 1)
+            self.assertEqual(cutoff["accounts"], ["main", "rukia"])
+
+    def test_duplicates_missing_costs_and_late_reversals_are_explicit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "package"
+            self.assertEqual(run_verify(out, "--json").returncode, 0)
+            data = load_json(out / "reconciliation.json")
+            dedup = data["deduplication"]
+            self.assertEqual(dedup["exact_duplicates_suppressed"], 1)
+            self.assertEqual(dedup["conflicting_duplicates"], 1)
+            missing = data["missing_costs"]
+            self.assertEqual(missing["count"], 2)
+            self.assertTrue(all(row["cost_cents"] is None for row in missing["rows"]))
+            reversal = data["late_reversals"]
+            self.assertEqual(reversal["count"], 1)
+            self.assertTrue(reversal["signed_month_immutable"])
+            self.assertEqual(reversal["carry_forward_rows"][0]["account"], "main")
+
+    def test_reordered_csv_rows_do_not_change_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+
+            def reorder(fixture):
+                path = fixture / "main.csv"
+                with path.open(newline="", encoding="utf-8") as handle:
+                    rows = list(csv.DictReader(handle))
+                with path.open("w", newline="", encoding="utf-8") as handle:
+                    writer = csv.DictWriter(handle, fieldnames=rows[0].keys())
+                    writer.writeheader()
+                    writer.writerows(list(reversed(rows)))
+
+            first = run_with_fixture(tmp_path, "first")
+            second_fixture = copy_fixture(tmp_path)
+            second = run_verify(tmp_path / "second", "--fixture", str(second_fixture), "--json")
+            reordered = run_with_fixture(tmp_path, "reordered", reorder)
+            self.assertEqual(first.returncode, 0, first.stderr)
+            self.assertEqual(second.returncode, 0, second.stderr)
+            self.assertEqual(reordered.returncode, 0, reordered.stderr)
+            self.assertEqual(file_hashes(tmp_path / "first"), file_hashes(tmp_path / "reordered"))
+
+    def test_malformed_rows_are_rejected_before_output(self):
+        bad_cases = [
+            ("gross_cents", "12.5", "integer cents"),
+            ("occurred_at", "2026-10-31T23:59:59+00:00", "UTC"),
+            ("cost_cents", "unknown", "integer cents"),
+        ]
+        for field, value, message in bad_cases:
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as tmp:
+                tmp_path = Path(tmp)
+
+                def bad(fixture):
+                    path = fixture / "main.csv"
+                    with path.open(newline="", encoding="utf-8") as handle:
+                        rows = list(csv.DictReader(handle))
+                    rows[0][field] = value
+                    with path.open("w", newline="", encoding="utf-8") as handle:
+                        writer = csv.DictWriter(handle, fieldnames=rows[0].keys())
+                        writer.writeheader()
+                        writer.writerows(rows)
+
+                run = run_with_fixture(tmp_path, mutator=bad)
+                self.assertEqual(run.returncode, 2)
+                self.assertIn(message, run.stderr)
+                self.assertFalse((tmp_path / "package").exists())
+
+    def test_stale_signoff_and_duplicate_headers_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+
+            def stale(fixture):
+                path = fixture / "close_signoff.json"
+                data = load_json(path)
+                data["cutoff"] = "2026-09-30T23:59:59Z"
+                path.write_text(json.dumps(data), encoding="utf-8")
+
+            run = run_with_fixture(tmp_path, mutator=stale)
+            self.assertEqual(run.returncode, 2)
+            self.assertIn("stale signoff", run.stderr)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+
+            def duplicate_header(fixture):
+                path = fixture / "main.csv"
+                text = path.read_text(encoding="utf-8")
+                path.write_text(text.replace("asset_id", "asset_id,asset_id", 1), encoding="utf-8")
+
+            run = run_with_fixture(tmp_path, mutator=duplicate_header)
+            self.assertEqual(run.returncode, 2)
+            self.assertIn("duplicate CSV header", run.stderr)
+
+    def test_crash_during_write_leaves_prior_package_unchanged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "package"
+            self.assertEqual(run_verify(out, "--json").returncode, 0)
+            before = file_hashes(out)
+            spec = importlib.util.spec_from_file_location("monthly_pnl_reconciliation_verify", SCRIPT)
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[spec.name] = module
+            spec.loader.exec_module(module)
+            original_write_bytes = Path.write_bytes
+
+            def crashing_write_bytes(path, data):
+                if path.parent.name.endswith(".staging") and path.name == "reconciliation.json":
+                    raise OSError("simulated crash during write")
+                return original_write_bytes(path, data)
+
+            files = {"reconciliation.json": b"{}\n"}
+            with mock.patch.object(Path, "write_bytes", crashing_write_bytes):
+                with self.assertRaises(OSError):
+                    module.write_package(out, files)
+            self.assertEqual(file_hashes(out), before)
+            self.assertFalse((Path(tmp) / ".package.staging").exists())
+
+    def test_concurrent_runs_are_deterministic_and_do_not_mix_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+                results = list(pool.map(lambda index: run_verify(root / f"out-{index}", "--json"), range(3)))
+            self.assertEqual([run.returncode for run in results], [0, 0, 0])
+            hashes = [file_hashes(root / f"out-{index}") for index in range(3)]
+            self.assertEqual(hashes[0], hashes[1])
+            self.assertEqual(hashes[1], hashes[2])
+
+
+if __name__ == "__main__":
+    unittest.main()

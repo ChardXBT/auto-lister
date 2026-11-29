@@ -1,0 +1,7 @@
+{
+  "schema": "owner-close-signoff/v1",
+  "month": "2026-10",
+  "cutoff": "2026-10-31T23:59:59Z",
+  "signed_at": "2026-11-01T13:00:00Z",
+  "signoff_status": "unsigned"
+}

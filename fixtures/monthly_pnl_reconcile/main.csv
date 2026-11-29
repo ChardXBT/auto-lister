@@ -1,0 +1,10 @@
+account,transaction_id,asset_id,item_name,occurred_at,kind,gross_cents,fee_cents,cost_cents,reversal_of,export_batch
+main,tx-main-cutoff,asset-main-1,Case Item,2026-10-31T23:59:59Z,sale,1000,125,400,,a
+main,tx-main-after,asset-main-2,Case Item,2026-11-01T00:00:00Z,sale,1000,125,400,,a
+main,tx-main-reversal,asset-main-1,Case Item,2026-11-03T10:00:00Z,reversal,-1000,0,,tx-main-cutoff,a
+main,tx-main-dup,asset-dup,Duplicate Item,2026-10-12T00:00:00Z,sale,300,30,100,,a
+main,tx-main-dup,asset-dup,Duplicate Item,2026-10-12T00:00:00Z,sale,300,30,100,,b
+main,tx-main-dup,asset-dup,Duplicate Item,2026-10-12T00:00:00Z,sale,301,30,100,,c
+main,tx-main-missing,asset-main-missing,Missing Cost Item,2026-10-15T00:00:00Z,sale,500,50,,,a
+main,tx-main-name-a,asset-main-a,Shared Name,2026-10-10T00:00:00Z,sale,200,20,50,,a
+main,tx-main-name-b,asset-main-b,Shared Name,2026-10-10T00:00:00Z,sale,700,70,90,,a

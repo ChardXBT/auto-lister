@@ -31,3 +31,11 @@ requirements.txt !filter !diff
 /tests/test_monthly_pnl_export_package.py !filter !diff
 /docs/MONTHLY_PNL_EXPORT_PACKAGE.md !filter !diff
 /fixtures/monthly_pnl_export/** !filter !diff
+
+# Synthetic monthly PnL reconciliation verifier fixtures and proof only: generated data,
+# no private account or marketplace data, intended to be reviewable and runnable before unlock.
+/tools/monthly_pnl_reconciliation_verify.py !filter !diff
+/tests/test_monthly_pnl_reconciliation_verify.py !filter !diff
+/docs/MONTHLY_PNL_RECONCILIATION_VERIFY.md !filter !diff
+/docs/audits/2026-11-29-monthly-pnl-reconciliation.md !filter !diff
+/fixtures/monthly_pnl_reconcile/** !filter !diff

@@ -1,0 +1,4 @@
+account,transaction_id,asset_id,item_name,occurred_at,kind,gross_cents,fee_cents,cost_cents,reversal_of,export_batch
+rukia,tx-rukia-cutoff,asset-rukia-1,Case Item,2026-10-31T23:59:59Z,sale,2000,200,800,,a
+rukia,tx-rukia-missing,asset-rukia-missing,Missing Cost Item,2026-10-16T00:00:00Z,sale,900,90,,,a
+rukia,tx-rukia-name,asset-rukia-name,Shared Name,2026-10-10T00:00:00Z,sale,1200,120,300,,a
