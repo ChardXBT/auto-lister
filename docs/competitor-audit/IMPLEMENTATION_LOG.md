@@ -24,6 +24,7 @@ Branch `implement/competitor-audit-2026-12` adds a provider-neutral listing cont
 - `pytest -q work/contract-tests/test_listing_contracts.py` passed with `11 passed` after the final changes.
 - `ruff check src/auto_lister/listing_contracts.py tests/test_listing_contracts.py` passed with `All checks passed!`.
 - `py -m py_compile src/auto_lister/listing_contracts.py tests/test_listing_contracts.py` completed with exit code 0.
+- `mypy src/auto_lister/listing_contracts.py --no-incremental` was blocked because mypy followed the encrypted `src/auto_lister/__init__.py` and could not decode it as UTF-8.
 - `git diff --check` completed with exit code 0.
 - The repository-wide `pytest -q` command remains blocked at collection by the encrypted conftest. No attempt was made to unlock or inspect credentials.
 - The branch was recreated from fetched `origin/main` at the current default-branch commit. The earlier archive snapshot remains only on a local backup branch.
@@ -43,4 +44,4 @@ The full existing test suite and encrypted runtime integration cannot be execute
 - Branch `implement/competitor-audit-2026-12`.
 - Implementation commit `f7aed35f44cafdec7fd691126329e769ccd9c083` was pushed successfully to `origin`.
 - Verification log commit `6306c38` was pushed successfully to `origin`.
-- The branch tip includes this final log correction and was pushed after verification.
+- Final branch tip commit `9a144b9bb652bf4840d3f7ecec24dcf0cdcd0fec` was pushed successfully to `origin`.
