@@ -10,6 +10,11 @@
 .github/workflows/*.yaml !filter !diff
 /README.md !filter !diff
 .github/scripts/prepare_git_crypt.sh !filter !diff
+.github/scripts/check_repo_integrity.sh !filter !diff
+
+# Incident records, readable on GitHub without the key. Keep them free of
+# account, inventory, price and credential data.
+/docs/incidents/** !filter !diff
 .github/dependabot.yml !filter !diff
 
 # Read before or without unlock: git's ignore rules, and Gemini Code Assist's

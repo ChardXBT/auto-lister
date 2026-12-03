@@ -2,6 +2,7 @@ account,transaction_id,asset_id,item_name,occurred_at,kind,gross_cents,fee_cents
 main,tx-main-cutoff,asset-main-1,Case Item,2026-10-31T23:59:59Z,sale,1000,125,400,,a
 main,tx-main-after,asset-main-2,Case Item,2026-11-01T00:00:00Z,sale,1000,125,400,,a
 main,tx-main-reversal,asset-main-1,Case Item,2026-11-03T10:00:00Z,reversal,-1000,0,,tx-main-cutoff,a
+main,tx-main-settlement,asset-main-1,Case Item,2026-11-05T10:00:00Z,settlement,875,0,,,a
 main,tx-main-dup,asset-dup,Duplicate Item,2026-10-12T00:00:00Z,sale,300,30,100,,a
 main,tx-main-dup,asset-dup,Duplicate Item,2026-10-12T00:00:00Z,sale,300,30,100,,b
 main,tx-main-dup,asset-dup,Duplicate Item,2026-10-12T00:00:00Z,sale,301,30,100,,c

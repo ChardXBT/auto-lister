@@ -21,6 +21,7 @@ It proves:
 - Exact duplicate exports collapse; conflicting duplicate payloads surface as discrepancies without order-dependent output.
 - Blank cost basis is explicit owner-review evidence and never treated as zero cost.
 - A post-cutoff reversal of a signed sale carries forward without rewriting the signed month.
+- Post-cutoff settlement evidence is explicit carry-forward evidence and is not counted as new signed-month P&L revenue.
 - Reminder and reversal-recheck queue drain is idempotent; timeout retry and duplicate suppression are counted.
 - Signoff artifacts are deterministic, checksummed and remain unsigned for Eric.
 - Malformed, duplicate, reordered, stale, non-UTC, non-integer, timeout/retry, concurrent and crash-during-write cases are covered by tests.
@@ -33,4 +34,4 @@ Exact commands and full applicable counts are recorded in the pull request. The 
 
 ## Owner handoff
 
-Eric exports the real Main/Rukia CSVs, resolves missing costs and conflicting duplicates, confirms late-reversal treatment, and signs off manually.
+Eric exports the real Main/Rukia CSVs, resolves missing costs and conflicting duplicates, confirms late-reversal and late-settlement treatment, and signs off manually.

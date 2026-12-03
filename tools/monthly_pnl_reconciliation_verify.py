@@ -10,6 +10,7 @@ import argparse
 import calendar
 import csv
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -52,7 +53,7 @@ def fail(message: str) -> InputFailure:
 
 
 def parse_utc(value: str, name: str) -> datetime:
-    if not value.endswith("Z"):
+    if not isinstance(value, str) or not value.endswith("Z"):
         raise fail(f"{name} must be a UTC timestamp ending in Z")
     try:
         parsed = datetime.fromisoformat(value[:-1] + "+00:00")
@@ -119,7 +120,7 @@ def read_csv_rows(path: Path, account: str) -> list[dict]:
                     raise fail(f"{path.name}:{line} missing {column}")
             if row["account"] != account:
                 raise fail(f"{path.name}:{line} account does not match the export account")
-            if row["kind"] not in {"sale", "reversal", "adjustment"}:
+            if row["kind"] not in {"sale", "reversal", "adjustment", "settlement"}:
                 raise fail(f"{path.name}:{line} has unknown kind")
             parse_utc(row["occurred_at"], f"{path.name}:{line} occurred_at")
             for field in CENT_FIELDS:
@@ -174,8 +175,11 @@ def dedupe(rows: list[dict]) -> tuple[list[dict], int, list[dict]]:
 
 
 def month_cutoff(month: str) -> datetime:
+    parts = month.split("-") if isinstance(month, str) else []
+    if len(parts) != 2 or len(parts[0]) != 4 or len(parts[1]) != 2 or not all(part.isdigit() for part in parts):
+        raise fail("signoff month is not YYYY-MM")
     try:
-        year, number = (int(part) for part in month.split("-", 1))
+        year, number = (int(part) for part in parts)
         last = calendar.monthrange(year, number)[1]
         start = datetime(year, number, 1, tzinfo=timezone.utc)
         end = datetime(year, number, last, 23, 59, 59, tzinfo=timezone.utc)
@@ -214,6 +218,10 @@ def validate_queue(fixture: Path) -> list[dict]:
     for index, job in enumerate(jobs):
         if not isinstance(job, dict) or set(job) != {"job_id", "kind", "idempotency_key", "state", "attempts"}:
             raise fail(f"queue job {index} is malformed")
+        if not isinstance(job["job_id"], str) or not job["job_id"]:
+            raise fail("queue job_id must be a non-empty string")
+        if not isinstance(job["idempotency_key"], str) or not job["idempotency_key"]:
+            raise fail("queue idempotency_key must be a non-empty string")
         if job["job_id"] in seen_ids:
             raise fail("duplicate queue job_id")
         seen_ids.add(job["job_id"])
@@ -229,11 +237,21 @@ def validate_queue(fixture: Path) -> list[dict]:
 def drain_queue(jobs: list[dict]) -> dict:
     grouped = {}
     suppressed = 0
+    state_priority = {"pending": 0, "timeout": 1, "failed": 2}
+
+    def conservative_rank(job: dict) -> tuple[int, int]:
+        return state_priority[job["state"]], job["attempts"]
+
     for job in jobs:
         key = job["idempotency_key"]
-        if key in grouped:
-            suppressed += 1
-        else:
+        existing = grouped.get(key)
+        if existing is None:
+            grouped[key] = dict(job)
+            continue
+        suppressed += 1
+        if conservative_rank(job) > conservative_rank(existing) or (
+            conservative_rank(job) == conservative_rank(existing) and job["job_id"] < existing["job_id"]
+        ):
             grouped[key] = dict(job)
     completed = 0
     timeout_retries = 0
@@ -284,7 +302,13 @@ def verify(fixture: Path) -> tuple[dict[str, bytes], dict]:
         and parse_utc(row["occurred_at"], "occurred_at") > cutoff
         and row["reversal_of"] in sale_ids_in_month
     ]
-    missing_cost_rows = [row for row in month_rows if row["cost_cents"] == ""]
+    late_settlements = [
+        row
+        for row in ordered
+        if row["kind"] == "settlement"
+        and parse_utc(row["occurred_at"], "occurred_at") > cutoff
+    ]
+    missing_cost_rows = [row for row in month_rows if row["kind"] != "settlement" and row["cost_cents"] == ""]
     missing_costs = [
         {
             "account": row["account"],
@@ -296,9 +320,10 @@ def verify(fixture: Path) -> tuple[dict[str, bytes], dict]:
         for row in missing_cost_rows
     ]
 
-    gross = sum(int(row["gross_cents"]) for row in month_rows)
-    fees = sum(int(row["fee_cents"]) for row in month_rows)
-    known_cost = sum(int(row["cost_cents"] or "0") for row in month_rows)
+    economic_rows = [row for row in month_rows if row["kind"] != "settlement"]
+    gross = sum(int(row["gross_cents"]) for row in economic_rows)
+    fees = sum(int(row["fee_cents"]) for row in economic_rows)
+    known_cost = sum(int(row["cost_cents"] or "0") for row in economic_rows)
     net_before_cost = gross - fees
     net_after_known_cost = net_before_cost - known_cost
     queue = drain_queue(queue_jobs)
@@ -323,6 +348,16 @@ def verify(fixture: Path) -> tuple[dict[str, bytes], dict]:
                 "detail": f"post-cutoff reversal of {row['reversal_of']} carried forward for recheck",
             }
             for row in late_reversals
+        ],
+        *[
+            {
+                "type": "late_settlement",
+                "account": row["account"],
+                "transaction_id": row["transaction_id"],
+                "asset_id": row["asset_id"],
+                "detail": "post-cutoff settlement evidence carried forward without changing signed-month P&L",
+            }
+            for row in late_settlements
         ],
     ]
     ready = not discrepancies and queue["pending_after_drain"] == 0
@@ -359,6 +394,19 @@ def verify(fixture: Path) -> tuple[dict[str, bytes], dict]:
                 for row in late_reversals
             ],
         },
+        "late_settlements": {
+            "count": len(late_settlements),
+            "signed_month_immutable": all(row not in month_rows for row in late_settlements),
+            "carry_forward_rows": [
+                {
+                    "account": row["account"],
+                    "transaction_id": row["transaction_id"],
+                    "asset_id": row["asset_id"],
+                    "occurred_at": row["occurred_at"],
+                }
+                for row in late_settlements
+            ],
+        },
         "totals_cents": {
             "gross": gross,
             "fees": fees,
@@ -372,6 +420,7 @@ def verify(fixture: Path) -> tuple[dict[str, bytes], dict]:
             "duplicates_detected": exact_duplicates == 1 and len(conflicts) == 1,
             "missing_costs_detected": len(missing_costs) == 2,
             "late_reversals_detected": len(late_reversals) == 1,
+            "late_settlements_detected": len(late_settlements) == 1,
             "distinct_assets_keep_identical_names": len({row["asset_id"] for row in month_rows if row["item_name"] == "Shared Name"}) == 3,
         },
         "signoff": {
@@ -381,25 +430,22 @@ def verify(fixture: Path) -> tuple[dict[str, bytes], dict]:
                 "export the real Main and Rukia CSVs after the closed-month cutoff",
                 "resolve missing cost rows before signing",
                 "review conflicting duplicate rows before signing",
-                "confirm late reversal carry-forward treatment",
+                "confirm late reversal and late settlement carry-forward treatment",
                 "sign the generated owner_signoff artifact only after manual review",
             ],
         },
     }
 
-    discrepancy_rows = ["type,account,transaction_id,asset_id,detail"]
+    discrepancy_output = io.StringIO()
+    discrepancy_writer = csv.DictWriter(
+        discrepancy_output,
+        fieldnames=["type", "account", "transaction_id", "asset_id", "detail"],
+        lineterminator="\n",
+        extrasaction="raise",
+    )
+    discrepancy_writer.writeheader()
     for row in sorted(discrepancies, key=lambda item: (item["type"], item["account"], item["transaction_id"])):
-        discrepancy_rows.append(
-            ",".join(
-                [
-                    row["type"],
-                    row["account"],
-                    row["transaction_id"],
-                    row["asset_id"],
-                    '"' + row["detail"].replace('"', '""') + '"',
-                ]
-            )
-        )
+        discrepancy_writer.writerow(row)
     signoff_text = f"""# Synthetic monthly P&L owner sign-off artifact
 
 artifact_schema: owner_signoff/v1
@@ -421,6 +467,7 @@ ready: {str(ready).lower()}
 - exact duplicates suppressed: {exact_duplicates}
 - conflicting duplicates: {len(conflicts)}
 - late reversals carried forward: {len(late_reversals)}
+- late settlements carried forward: {len(late_settlements)}
 - queue pending after drain: {queue['pending_after_drain']}
 
 ## Owner sign-off
@@ -429,7 +476,7 @@ unsigned — Eric must export the real CSVs, resolve every discrepancy, and manu
 """
     files = {
         "reconciliation.json": (json.dumps(result, indent=2, sort_keys=True) + "\n").encode(),
-        "discrepancies.csv": ("\n".join(discrepancy_rows) + "\n").encode(),
+        "discrepancies.csv": discrepancy_output.getvalue().encode(),
         "queue_drain.json": (json.dumps(queue, indent=2, sort_keys=True) + "\n").encode(),
         "signoff.md": signoff_text.encode(),
     }
