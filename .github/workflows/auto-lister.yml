@@ -84,6 +84,15 @@ jobs:
           git fetch origin main
           git checkout -B main origin/main
 
+      # Stops the run before any marketplace call when main holds an
+      # unrelated history or bot state older than the newest bot commit
+      # (docs/incidents/2026-12-03-unrelated-history-merge.md). Plaintext
+      # blobs and lost exec bits are only warnings here; the Repo Integrity
+      # workflow blocks them on push.
+      - name: Check repository integrity
+        timeout-minutes: 3
+        run: bash .github/scripts/check_repo_integrity.sh
+
       - name: Prepare git-crypt
         timeout-minutes: 8
         run: bash .github/scripts/prepare_git_crypt.sh
@@ -91,9 +100,19 @@ jobs:
       - name: Unlock encrypted files
         timeout-minutes: 3
         run: |
-          echo "${{ secrets.GIT_CRYPT_KEY }}" | base64 -d > git-crypt-key
-          git-crypt unlock git-crypt-key
-          rm git-crypt-key
+          # git-crypt refuses to unlock a dirty tree. Name the files so the
+          # cause is in the log, not only "Working directory not clean".
+          dirty="$(git status --porcelain -uno)"
+          if [ -n "$dirty" ]; then
+            echo "::error title=Tree dirty before unlock::Tracked files changed after checkout:"
+            printf '%s\n' "$dirty"
+            git diff --summary
+            exit 1
+          fi
+          key_file="$RUNNER_TEMP/git-crypt-key"
+          trap 'rm -f "$key_file"' EXIT
+          echo "${{ secrets.GIT_CRYPT_KEY }}" | base64 -d > "$key_file"
+          git-crypt unlock "$key_file"
 
       - name: Set up Python
         timeout-minutes: 5

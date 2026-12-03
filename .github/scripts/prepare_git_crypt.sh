@@ -15,15 +15,26 @@ vendor_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../vendor" 2>/dev/null &&
 vendor_binary="${vendor_dir:-/nonexistent}/git-crypt"
 vendor_sha256="d0c01076d0bbfb4d17ab740aad29a7a661125e8551f2a5669a3dee6d394aa4bb"
 
+# Run a copy outside the work tree, never the tracked file itself. A chmod on
+# the tracked file changes the work tree whenever the committed mode is not
+# 100755, and `git-crypt unlock` then refuses with "Working directory not
+# clean". A commit made on Windows dropped that bit on 2026-12-03 and every
+# run failed (docs/incidents/2026-12-03-unrelated-history-merge.md). With the
+# copy, the committed mode does not matter: the tracked file is only read.
+run_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/git-crypt-bin"
+run_binary="$run_dir/git-crypt"
+
 if [[ -f "$vendor_binary" ]] \
   && printf '%s  %s\n' "$vendor_sha256" "$vendor_binary" | sha256sum --check --status \
-  && chmod +x "$vendor_binary" \
-  && vendor_version="$("$vendor_binary" --version 2>&1)"; then
+  && mkdir -p "$run_dir" \
+  && install -m 0755 "$vendor_binary" "$run_binary" \
+  && printf '%s  %s\n' "$vendor_sha256" "$run_binary" | sha256sum --check --status \
+  && vendor_version="$("$run_binary" --version 2>&1)"; then
   if [[ -n "${GITHUB_PATH:-}" ]]; then
-    echo "$vendor_dir" >> "$GITHUB_PATH"
+    echo "$run_dir" >> "$GITHUB_PATH"
   fi
-  export PATH="$vendor_dir:$PATH"
-  echo "Using vendored ${vendor_version}."
+  export PATH="$run_dir:$PATH"
+  echo "Using vendored ${vendor_version} from $run_dir."
   exit 0
 fi
 echo "::warning title=Vendored git-crypt unavailable::The vendored binary is missing, failed its SHA-256 check, or could not run; falling back to apt."

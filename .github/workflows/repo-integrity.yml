@@ -1,0 +1,41 @@
+name: Repo Integrity
+
+# Blocks the failure mode of 2026-12-03 at push time instead of at the next
+# bot run: an unrelated history merged into main, bot state rolled back,
+# files committed without git-crypt, or a lost exec bit.
+# docs/incidents/2026-12-03-unrelated-history-merge.md
+#
+# The bot's own state commits push with the workflow token, which does not
+# start push workflows, so this runs only for human and agent pushes.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-integrity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integrity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        timeout-minutes: 5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Check repository integrity (strict)
+        timeout-minutes: 5
+        env:
+          INTEGRITY_STRICT: "1"
+        run: bash .github/scripts/check_repo_integrity.sh
