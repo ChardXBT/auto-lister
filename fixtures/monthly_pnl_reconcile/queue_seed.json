@@ -1,0 +1,26 @@
+{
+  "schema": "owner-signoff-queue/v1",
+  "jobs": [
+    {
+      "job_id": "close-reminder-first",
+      "kind": "signoff_reminder",
+      "idempotency_key": "2026-10-close-reminder",
+      "state": "timeout",
+      "attempts": 1
+    },
+    {
+      "job_id": "close-reminder-duplicate",
+      "kind": "signoff_reminder",
+      "idempotency_key": "2026-10-close-reminder",
+      "state": "pending",
+      "attempts": 0
+    },
+    {
+      "job_id": "reversal-recheck-main",
+      "kind": "reversal_recheck",
+      "idempotency_key": "2026-10-reversal-tx-main-reversal",
+      "state": "pending",
+      "attempts": 0
+    }
+  ]
+}
