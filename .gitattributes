@@ -1,0 +1,33 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+* filter=git-crypt diff=git-crypt
+
+# GitHub must read the workflow before checkout can unlock the repository.
+# .gitattributes itself must stay plaintext for the filter rules to load.
+.gitattributes !filter !diff
+.github/workflows/*.yml !filter !diff
+.github/workflows/*.yaml !filter !diff
+/README.md !filter !diff
+.github/scripts/prepare_git_crypt.sh !filter !diff
+.github/dependabot.yml !filter !diff
+
+# Read before or without unlock: git's ignore rules, and Gemini Code Assist's
+# config and style guide (its reviewer cannot decrypt).
+/.gitignore !filter !diff
+/.gemini/** !filter !diff
+
+# Vendored build inputs: the git-crypt binary must run before unlock, and the
+# wheels hold only public PyPI packages. -text keeps them byte-exact.
+.github/vendor/** !filter !diff -text
+
+# Pinned public dependencies, deliberately plaintext so Dependabot can read them.
+requirements.txt !filter !diff
+
+# Synthetic monthly PnL reviewer export fixtures and proof only: generated data,
+# no private account or marketplace data, intended to be reviewable and runnable
+# before git-crypt unlock.
+/tools/monthly_pnl_export_package.py !filter !diff
+/tests/test_monthly_pnl_export_package.py !filter !diff
+/docs/MONTHLY_PNL_EXPORT_PACKAGE.md !filter !diff
+/fixtures/monthly_pnl_export/** !filter !diff

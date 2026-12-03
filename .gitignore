@@ -1,0 +1,14 @@
+.env
+__pycache__/
+*.pyc
+*.lock
+*.tmp
+.idea/vcs.xml
+.idea/auto-lister.iml
+.idea/inspectionProfiles/profiles_settings.xml
+.idea/misc.xml
+.idea/inspectionProfiles/Project_Default.xml
+.idea/modules.xml
+.idea/
+git-crypt-key
+data/shared/.portfolio.lock
