@@ -19,4 +19,3 @@ Rust, TF2, and Dota require a canonical item schema that retains app id, variant
 ## Unsafe methods observed
 
 Public projects also show proxy rotation, logged-in token scraping, CAPTCHA bypass, multi-account quota splitting, and automated raffle/reward actions. These methods bypass controls or create credential risk. Record them for detection and threat modeling only. Do not add them to this repository.
-

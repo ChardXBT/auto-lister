@@ -40,4 +40,6 @@ The full existing test suite and encrypted runtime integration cannot be execute
 
 ## Final identifiers
 
-To be filled after the final commit and push verification.
+- Branch `implement/competitor-audit-2026-12`.
+- Implementation commit `f7aed35f44cafdec7fd691126329e769ccd9c083` was pushed successfully to `origin`.
+- A follow-up documentation commit will record its own identifier after this log update is verified and pushed.
