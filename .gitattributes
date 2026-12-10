@@ -36,3 +36,4 @@ requirements.txt !filter !diff
 /tests/test_monthly_pnl_export_package.py !filter !diff
 /docs/MONTHLY_PNL_EXPORT_PACKAGE.md !filter !diff
 /fixtures/monthly_pnl_export/** !filter !diff
+/docs/audits/2026-12-10-monthly-pnl-resync-idempotency.md !filter !diff
