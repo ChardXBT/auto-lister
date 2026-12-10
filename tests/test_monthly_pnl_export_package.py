@@ -517,6 +517,41 @@ class MonthlyPnlExportPackageTests(unittest.TestCase):
             self.assertEqual((out / "manifest.json").read_bytes(), manifest)
             self.assertEqual((out / "README.txt").read_bytes(), readme)
 
+    def test_restart_after_crash_during_swap_restores_prior_package(self):
+        spec = importlib.util.spec_from_file_location("monthly_pnl_export_package", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        golden = ROOT / "fixtures" / "monthly_pnl_export" / "package"
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "package"
+            backup = Path(tmp) / ".package.backup"
+            shutil.copytree(golden, backup)
+
+            with mock.patch.object(module, "write_staging_package", side_effect=OSError("simulated restart before rebuild")):
+                with self.assertRaises(OSError):
+                    module.write_package(out, {"README.txt": b"new readme\n"})
+
+            self.assertFalse(backup.exists())
+            self.assertEqual(file_hashes(out), file_hashes(golden))
+
+    def test_restart_after_successful_swap_removes_abandoned_backup(self):
+        spec = importlib.util.spec_from_file_location("monthly_pnl_export_package", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        golden = ROOT / "fixtures" / "monthly_pnl_export" / "package"
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "package"
+            backup = Path(tmp) / ".package.backup"
+            shutil.copytree(golden, out)
+            shutil.copytree(golden, backup)
+
+            with mock.patch.object(module, "write_staging_package", side_effect=OSError("simulated restart before rebuild")):
+                with self.assertRaises(OSError):
+                    module.write_package(out, {"README.txt": b"new readme\n"})
+
+            self.assertFalse(backup.exists())
+            self.assertEqual(file_hashes(out), file_hashes(golden))
+
     def test_concurrent_runs_to_same_output_are_serialized_and_complete(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "package"
