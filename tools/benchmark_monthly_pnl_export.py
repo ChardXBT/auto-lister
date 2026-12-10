@@ -71,8 +71,8 @@ def scaled_fixture(base: dict, row_count: int) -> dict:
 
 
 def assemble(module, fixture_input: dict, corrections_input: dict):
-    fixture = module.validate_fixture(copy.deepcopy(fixture_input))
-    corrections = module.validate_corrections(copy.deepcopy(corrections_input), fixture)
+    fixture = module.validate_fixture(fixture_input)
+    corrections = module.validate_corrections(corrections_input, fixture)
     return module.build_package(fixture, corrections, Path("generated-fixture.json"), Path("generated-corrections.json"))
 
 

@@ -1,3 +1,5 @@
+import copy
+import importlib.util
 import json
 import subprocess
 import sys
@@ -51,6 +53,24 @@ class MonthlyPnlExportBenchmarkTest(unittest.TestCase):
             [size["output_sha256"] for size in second_report["sizes"]],
         )
         self.assertNotEqual(first_report["sizes"][0]["output_sha256"], "")
+
+    def test_pure_assembly_leaves_benchmark_inputs_unchanged(self):
+        benchmark_spec = importlib.util.spec_from_file_location("benchmark_monthly_pnl_export", SCRIPT)
+        benchmark = importlib.util.module_from_spec(benchmark_spec)
+        benchmark_spec.loader.exec_module(benchmark)
+        assembly_spec = importlib.util.spec_from_file_location(
+            "monthly_pnl_export_package", ROOT / "tools" / "monthly_pnl_export_package.py"
+        )
+        assembly_module = importlib.util.module_from_spec(assembly_spec)
+        assembly_spec.loader.exec_module(assembly_module)
+
+        fixture = benchmark.scaled_fixture(benchmark.load_json(benchmark.FIXTURE_PATH), 100)
+        corrections = benchmark.load_json(benchmark.CORRECTIONS_PATH)
+        fixture_before = copy.deepcopy(fixture)
+        corrections_before = copy.deepcopy(corrections)
+        benchmark.assemble(assembly_module, fixture, corrections)
+        self.assertEqual(fixture, fixture_before)
+        self.assertEqual(corrections, corrections_before)
 
     def test_benchmark_rejects_sizes_below_the_base_fixture(self):
         run = run_benchmark(1)
