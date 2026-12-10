@@ -86,30 +86,34 @@ def package_digest(files: dict[str, bytes]) -> str:
 
 
 def timed_assembly(module, fixture_input: dict, corrections_input: dict):
-    tracemalloc.start()
     started = time.perf_counter()
     files, summary = assemble(module, fixture_input, corrections_input)
     elapsed_ms = (time.perf_counter() - started) * 1000
+    return files, summary, elapsed_ms
+
+
+def measure_memory_peak(module, fixture_input: dict, corrections_input: dict) -> int:
+    tracemalloc.start()
+    assemble(module, fixture_input, corrections_input)
     _current, peak_bytes = tracemalloc.get_traced_memory()
     tracemalloc.stop()
-    return files, summary, elapsed_ms, peak_bytes
+    return peak_bytes
 
 
 def benchmark_size(module, base_fixture: dict, base_corrections: dict, row_count: int) -> dict:
     fixture = scaled_fixture(base_fixture, row_count)
     input_json_bytes = len(json.dumps(fixture, ensure_ascii=False, sort_keys=True).encode("utf-8"))
 
-    files, summary, cold_ms, cold_peak = timed_assembly(module, fixture, base_corrections)
+    files, summary, cold_ms = timed_assembly(module, fixture, base_corrections)
     expected_digest = package_digest(files)
     warm_times = []
-    warm_peaks = []
     parity = True
     for _ in range(WARM_REPEATS):
-        repeat_files, repeat_summary, elapsed_ms, peak_bytes = timed_assembly(module, fixture, base_corrections)
+        repeat_files, repeat_summary, elapsed_ms = timed_assembly(module, fixture, base_corrections)
         warm_times.append(elapsed_ms)
-        warm_peaks.append(peak_bytes)
         parity = parity and package_digest(repeat_files) == expected_digest
         parity = parity and repeat_summary["totals"] == summary["totals"]
+    memory_peaks = [measure_memory_peak(module, fixture, base_corrections) for _ in range(3)]
 
     row_records = list(csv.DictReader(StringIO(files["rows.csv"].decode("utf-8"))))
     observed_ids = [row["row_id"] for row in row_records]
@@ -125,12 +129,12 @@ def benchmark_size(module, base_fixture: dict, base_corrections: dict, row_count
         "output_bytes": sum(len(content) for content in files.values()),
         "package_file_count": len(files),
         "cold_ms": round(cold_ms, 3),
-        "cold_peak_python_bytes": cold_peak,
         "warm_repeats": WARM_REPEATS,
         "warm_min_ms": round(min(warm_times), 3),
         "warm_median_ms": round(statistics.median(warm_times), 3),
         "warm_max_ms": round(max(warm_times), 3),
-        "warm_median_peak_python_bytes": int(statistics.median(warm_peaks)),
+        "memory_repeats": len(memory_peaks),
+        "memory_median_peak_python_bytes": int(statistics.median(memory_peaks)),
         "output_sha256": expected_digest,
         "repeated_output_parity": parity,
         "stable_timestamp_order": stable_order,
@@ -157,7 +161,7 @@ def main(argv=None) -> int:
         "python": sys.version.split()[0],
         "platform": platform.platform(),
         "measurement_scope": "validation plus pure in-memory package assembly; no disk writes or lock serialization",
-        "memory_scope": "tracemalloc peak Python allocations during one assembly, not process RSS",
+        "memory_scope": "median tracemalloc peak Python allocations from separate untimed assemblies, not process RSS",
         "sizes": [benchmark_size(module, base_fixture, base_corrections, size) for size in args.sizes],
     }
     if args.json:
@@ -167,7 +171,7 @@ def main(argv=None) -> int:
             print(
                 f"{size['rows']} rows: cold {size['cold_ms']} ms, "
                 f"warm median {size['warm_median_ms']} ms, "
-                f"peak {size['warm_median_peak_python_bytes']} bytes, parity {size['repeated_output_parity']}"
+                f"peak {size['memory_median_peak_python_bytes']} bytes, parity {size['repeated_output_parity']}"
             )
     valid = all(
         size["repeated_output_parity"] and size["stable_timestamp_order"] and size["integer_cent_units"]

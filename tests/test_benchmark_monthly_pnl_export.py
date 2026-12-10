@@ -34,7 +34,8 @@ class MonthlyPnlExportBenchmarkTest(unittest.TestCase):
             self.assertEqual(size["warm_repeats"], 5)
             self.assertGreater(size["cold_ms"], 0)
             self.assertGreater(size["warm_median_ms"], 0)
-            self.assertGreater(size["cold_peak_python_bytes"], 0)
+            self.assertEqual(size["memory_repeats"], 3)
+            self.assertGreater(size["memory_median_peak_python_bytes"], 0)
             self.assertEqual(size["validated_row_object_count_model"], size["rows"])
             self.assertEqual(size["corrected_row_copy_count_model"], size["rows"])
 
