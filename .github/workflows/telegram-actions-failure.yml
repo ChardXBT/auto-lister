@@ -2,6 +2,7 @@ name: Telegram Actions Failure Alerts
 
 on:
   workflow_run:
+    workflows: ["Auto Lister", "Monthly PnL Check", "Repo Integrity", "Dispatch Watchdog"]
     types: [completed]
 
 permissions:

@@ -385,6 +385,47 @@ class MonthlyPnlExportPackageTests(unittest.TestCase):
             self.assertEqual((unrelated / "keep.txt").read_text(encoding="utf-8"), "do not overwrite")
 
 
+    def test_reordered_resync_preserves_single_approved_correction_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            fixture_path, corrections_path = make_inputs(
+                tmp_path,
+                fixture_mutator=lambda data: data["rows"].reverse(),
+            )
+            out = tmp_path / "package"
+            args = ("--fixture", str(fixture_path), "--corrections", str(corrections_path), "--json")
+            first = run_export(out, *args)
+            self.assertEqual(first.returncode, 0, first.stderr)
+            first_hashes = file_hashes(out)
+            second = run_export(out, *args)
+            self.assertEqual(second.returncode, 0, second.stderr)
+            self.assertEqual(file_hashes(out), first_hashes)
+
+            corrections = read_csv(out / "reviewer_corrections.csv")
+            self.assertEqual(len(corrections), 1)
+            self.assertEqual(corrections[0]["correction_id"], "corr-carry-001")
+            totals = json.loads((out / "totals.json").read_text(encoding="utf-8"))
+            self.assertEqual(totals["correction_count"], 1)
+            self.assertEqual(totals["original_total_cents"] + totals["correction_delta_cents"], totals["amended_total_cents"])
+            replacements = json.loads((out / "reversible_replacements.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(replacements["corrections"]), 1)
+            self.assertEqual(len(replacements["corrections"][0]["replacement_rows"]), 2)
+
+            normal_input = tmp_path / "normal-input"
+            normal_input.mkdir()
+            normal_fixture_path, normal_corrections_path = make_inputs(normal_input)
+            normal_order_out = tmp_path / "normal-order-package"
+            normal_order = run_export(
+                normal_order_out,
+                "--fixture",
+                str(normal_fixture_path),
+                "--corrections",
+                str(normal_corrections_path),
+                "--json",
+            )
+            self.assertEqual(normal_order.returncode, 0, normal_order.stderr)
+            self.assertEqual(file_hashes(out), file_hashes(normal_order_out))
+
     def test_rows_sort_by_timestamp_value_not_timestamp_text(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -516,6 +557,41 @@ class MonthlyPnlExportPackageTests(unittest.TestCase):
             self.assertTrue((out / "manifest.json").is_file())
             self.assertEqual((out / "manifest.json").read_bytes(), manifest)
             self.assertEqual((out / "README.txt").read_bytes(), readme)
+
+    def test_restart_after_crash_during_swap_restores_prior_package(self):
+        spec = importlib.util.spec_from_file_location("monthly_pnl_export_package", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        golden = ROOT / "fixtures" / "monthly_pnl_export" / "package"
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "package"
+            backup = Path(tmp) / ".package.backup"
+            shutil.copytree(golden, backup)
+
+            with mock.patch.object(module, "write_staging_package", side_effect=OSError("simulated restart before rebuild")):
+                with self.assertRaises(OSError):
+                    module.write_package(out, {"README.txt": b"new readme\n"})
+
+            self.assertFalse(backup.exists())
+            self.assertEqual(file_hashes(out), file_hashes(golden))
+
+    def test_restart_after_successful_swap_removes_abandoned_backup(self):
+        spec = importlib.util.spec_from_file_location("monthly_pnl_export_package", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        golden = ROOT / "fixtures" / "monthly_pnl_export" / "package"
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "package"
+            backup = Path(tmp) / ".package.backup"
+            shutil.copytree(golden, out)
+            shutil.copytree(golden, backup)
+
+            with mock.patch.object(module, "write_staging_package", side_effect=OSError("simulated restart before rebuild")):
+                with self.assertRaises(OSError):
+                    module.write_package(out, {"README.txt": b"new readme\n"})
+
+            self.assertFalse(backup.exists())
+            self.assertEqual(file_hashes(out), file_hashes(golden))
 
     def test_concurrent_runs_to_same_output_are_serialized_and_complete(self):
         with tempfile.TemporaryDirectory() as tmp:

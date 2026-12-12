@@ -36,3 +36,28 @@ requirements.txt !filter !diff
 /tests/test_monthly_pnl_export_package.py !filter !diff
 /docs/MONTHLY_PNL_EXPORT_PACKAGE.md !filter !diff
 /fixtures/monthly_pnl_export/** !filter !diff
+# The fixture manifest hashes the exact bytes of each portable report.
+/fixtures/monthly_pnl_export/package/** -text
+
+# Public offline contracts, synthetic fixtures and test helpers. Keep paths exact.
+/docs/INVENTORY_HAIRCUT_MODEL.md !filter !diff
+/docs/MONTHLY_PNL_FIXTURE_PROOF.md !filter !diff
+/docs/MONTHLY_PNL_RECONCILIATION_VERIFY.md !filter !diff
+/docs/audits/2026-11-29-monthly-pnl-reconciliation.md !filter !diff
+/docs/audits/2026-12-10-monthly-pnl-export-assembly-benchmark.md !filter !diff
+/docs/audits/2026-12-10-monthly-pnl-resync-idempotency.md !filter !diff
+/docs/audits/2026-12-11-monthly-pnl-expected-rows.md !filter !diff
+/fixtures/monthly_pnl_reconcile/close_signoff.json !filter !diff
+/fixtures/monthly_pnl_reconcile/expected_rows.json !filter !diff
+/fixtures/monthly_pnl_reconcile/main.csv !filter !diff
+/fixtures/monthly_pnl_reconcile/queue_seed.json !filter !diff
+/fixtures/monthly_pnl_reconcile/rukia.csv !filter !diff
+/inventory_haircut_model.py !filter !diff
+/tests/fixtures/inventory_haircut_v1.json !filter !diff
+/tests/test_benchmark_monthly_pnl_export.py !filter !diff
+/tests/test_inventory_haircut_model.py !filter !diff
+/tests/test_monthly_pnl_fixture_proof.py !filter !diff
+/tests/test_monthly_pnl_reconciliation_verify.py !filter !diff
+/tools/benchmark_monthly_pnl_export.py !filter !diff
+/tools/monthly_pnl_fixture_proof.py !filter !diff
+/tools/monthly_pnl_reconciliation_verify.py !filter !diff

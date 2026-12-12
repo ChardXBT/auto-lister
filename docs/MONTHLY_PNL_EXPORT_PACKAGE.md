@@ -47,6 +47,16 @@ The input fixture carries a fixed `generated_at`; the tool does not use the wall
 
 Writes are serialized with a sibling lock file and built in a sibling staging directory. The prior package is swapped aside only after the replacement is complete, so an interrupted run never leaves a mixed package; if the interruption happens during the swap, a later run restores or removes the backup before rebuilding. A non-empty output directory is accepted only when it contains exactly the generated files of a prior synthetic package and their recorded SHA-256 checksums still match, so unrelated, edited or corrupt reviewer files are never overwritten.
 
+### Finite publication-state evidence
+
+The synthetic publication model has three observable states:
+
+1. **Pre-commit:** input validation or staging fails before the output swap. The output directory is absent or remains the exact prior package; the failed staging tree is removed.
+2. **Post-commit:** the complete staging tree becomes the output in one directory replacement. A rerun sees the same generated file set and checksums, so repeated recovery does not duplicate rows or package files.
+3. **Restart:** if a crash left a backup but no output, the next writer restores that backup before rebuilding; if both output and backup exist, the backup is stale swap debris and is removed before rebuilding. The sibling lock serializes concurrent writers, so they cannot interleave staging or swap operations.
+
+Filesystem evidence can establish which directories and checksums exist before and after these operations, whether the output is complete, whether unrelated files were preserved, and whether repeated synthetic output is byte-identical. On this Linux/Python test platform it cannot prove OS crash atomicity for every filesystem, Windows lock semantics, or durability after power loss; directory replacement is only the local publication boundary, not a whole-system transactional guarantee.
+
 ## Boundary and relation to prior work
 
 This proof is independent of the encrypted monthly reminder, exact-cost ingestion, monthly checker and vendor implementation. It does not decrypt or inspect those files. The overlapping prior draft PR #39 covered fixture acceptance for reminders and queue draining; this package instead covers reviewer corrections, evidence references, original-versus-amended export values and reversible replacements. No live execution path is changed.

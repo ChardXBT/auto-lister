@@ -1,0 +1,71 @@
+{
+  "schema": "inventory-haircut-fixture/v1",
+  "rows": [
+    {
+      "item_id": "ordinary",
+      "category": "ordinary",
+      "acquisition_price": 100,
+      "external_price": 110,
+      "fee_bps": 1000,
+      "stale_days": 0,
+      "trade_hold_days": 0,
+      "liquidity": "high",
+      "risk": "low",
+      "time_to_exit_days": 2
+    },
+    {
+      "item_id": "rare",
+      "category": "rare-pattern",
+      "acquisition_price": 200,
+      "external_price": 240,
+      "fee_bps": 1000,
+      "stale_days": 1,
+      "trade_hold_days": 7,
+      "liquidity": "medium",
+      "risk": "medium",
+      "time_to_exit_days": 7
+    },
+    {
+      "item_id": "craft",
+      "category": "applied-craft",
+      "acquisition_price": 150,
+      "external_price": 180,
+      "fee_bps": 1000,
+      "stale_days": 0,
+      "trade_hold_days": 0,
+      "liquidity": "medium",
+      "risk": "medium",
+      "time_to_exit_days": 10
+    },
+    {
+      "item_id": "low",
+      "category": "low-volume",
+      "acquisition_price": 80,
+      "external_price": 100,
+      "fee_bps": 1000,
+      "stale_days": 7,
+      "trade_hold_days": 8,
+      "liquidity": "low",
+      "risk": "high",
+      "time_to_exit_days": 30
+    }
+  ],
+  "assumptions": {
+    "stale_per_day_bps": 200,
+    "stale_cap_bps": 1500,
+    "hold_per_day_bps": 50,
+    "hold_cap_bps": 800,
+    "time_per_day_bps": 20,
+    "time_cap_bps": 800,
+    "liquidity_bps": {
+      "high": 100,
+      "medium": 300,
+      "low": 800
+    },
+    "risk_bps": {
+      "low": 100,
+      "medium": 400,
+      "high": 1000
+    }
+  }
+}

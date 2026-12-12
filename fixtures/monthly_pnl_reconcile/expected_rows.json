@@ -1,0 +1,17 @@
+{
+  "schema": "monthly-pnl-expected-rows/v1",
+  "month": "2026-10",
+  "identities": [
+    ["main", "tx-main-cutoff", "asset-main-1"],
+    ["main", "tx-main-after", "asset-main-2"],
+    ["main", "tx-main-reversal", "asset-main-1"],
+    ["main", "tx-main-settlement", "asset-main-1"],
+    ["main", "tx-main-dup", "asset-dup"],
+    ["main", "tx-main-missing", "asset-main-missing"],
+    ["main", "tx-main-name-a", "asset-main-a"],
+    ["main", "tx-main-name-b", "asset-main-b"],
+    ["rukia", "tx-rukia-cutoff", "asset-rukia-1"],
+    ["rukia", "tx-rukia-missing", "asset-rukia-missing"],
+    ["rukia", "tx-rukia-name", "asset-rukia-name"]
+  ]
+}
