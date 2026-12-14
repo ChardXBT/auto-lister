@@ -5,6 +5,6 @@ tzdata==2026.6
 # transitive, pinned for reproducible live runs
 urllib3==2.8.0
 charset_normalizer==3.5.3
-idna==3.21
+idna==3.22
 certifi==2026.11.20
 et_xmlfile==2.0.0
