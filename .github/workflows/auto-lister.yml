@@ -181,6 +181,7 @@ jobs:
           AUCTION_FALLBACK_ENABLED: "true"
           AUCTION_FALLBACK_ACCOUNTS: main,rukia
           AUCTION_FALLBACK_MAX_PER_RUN: "5"
+          DISABLE_RELIST_TIMING_TRIAL: ${{ vars.DISABLE_RELIST_TIMING_TRIAL }}
           UNLISTED_INVENTORY_ALERT_ACCOUNTS: main,rukia
           # on (unset) or off: each run, give blank buy-now listings their
           # caption in place (auto descriptions, DEV_LOG.md); auctions get
