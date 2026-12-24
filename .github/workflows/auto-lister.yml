@@ -182,6 +182,7 @@ jobs:
           AUCTION_FALLBACK_ACCOUNTS: main,rukia
           AUCTION_FALLBACK_MAX_PER_RUN: "5"
           AUTO_LISTER_EXPOSURE: "${{ vars.AUTO_LISTER_EXPOSURE || 'on' }}"
+          AUTO_LISTER_SALES_PILOT: "${{ vars.AUTO_LISTER_SALES_PILOT || 'on' }}"
           DISABLE_RELIST_TIMING_TRIAL: ${{ vars.DISABLE_RELIST_TIMING_TRIAL }}
           UNLISTED_INVENTORY_ALERT_ACCOUNTS: main,rukia
           # on (unset) or off: each run, give blank buy-now listings their
