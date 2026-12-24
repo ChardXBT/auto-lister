@@ -177,10 +177,11 @@ jobs:
           TRADE_PARTIES_CAPTURE: ${{ vars.TRADE_PARTIES_CAPTURE }}
           # When a run lists nothing new from config, move up to this many
           # buy-now listings with a known purchase cost to auction (config
-          # items stuck on buy-now first, then cheapest). See AUCTION_FALLBACK.md.
+          # items stuck on buy-now first, then mature listings). See AUCTION_FALLBACK.md.
           AUCTION_FALLBACK_ENABLED: "true"
           AUCTION_FALLBACK_ACCOUNTS: main,rukia
           AUCTION_FALLBACK_MAX_PER_RUN: "5"
+          AUTO_LISTER_EXPOSURE: "${{ vars.AUTO_LISTER_EXPOSURE || 'on' }}"
           DISABLE_RELIST_TIMING_TRIAL: ${{ vars.DISABLE_RELIST_TIMING_TRIAL }}
           UNLISTED_INVENTORY_ALERT_ACCOUNTS: main,rukia
           # on (unset) or off: each run, give blank buy-now listings their
